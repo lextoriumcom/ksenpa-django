@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="{{ site.footer_name }} — {{ site.footer_title }}. Восстановление здоровья, разбор анализов, индивидуальные программы оздоровления." />
-  <title>{{ site.hero_title }} — {{ site.footer_title }}</title>
+  <meta name="description" content="{{ footer.name }} — {{ footer.title }}. Восстановление здоровья, разбор анализов, индивидуальные программы оздоровления." />
+  <title>{{ hero.title }} — {{ footer.title }}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -65,17 +65,17 @@
     <section class="hero" id="hero">
       <div class="hero__content">
         <div class="hero__content-text">
-          <h1 class="hero__title">{{ site.hero_title }}</h1>
-          {% for fact in site.hero_facts.all %}
+          <h1 class="hero__title">{{ hero.title }}</h1>
+          {% for fact in hero.facts.all %}
             <p class="hero__fact">{{ fact.text }}</p>
           {% endfor %}
         </div>
       </div>
       <div class="hero__image">
-        {% if site.hero_image %}
-          <img class="hero__image-img" src="{{ site.hero_image.url }}" alt="{{ site.hero_title }}" />
+        {% if hero.image %}
+          <img class="hero__image-img" src="{{ hero.image.url }}" alt="{{ hero.title }}" />
         {% else %}
-          <img class="hero__image-img" src="{% static 'img/hero_image.jpg' %}" alt="{{ site.hero_title }}" />
+          <img class="hero__image-img" src="{% static 'img/hero_image.jpg' %}" alt="{{ hero.title }}" />
         {% endif %}
       </div>
     </section>
@@ -85,31 +85,31 @@
       <div class="about__container">
         <div class="about__content">
           <div class="about__text">
-            <div class="about__description">{{ site.about_text|safe }}</div>
+            <div class="about__description">{{ about.text|safe }}</div>
           </div>
           <div class="about__profile">
             <div class="about__avatar">
-              {% if site.about_image %}
-                <img src="{{ site.about_image.url }}" alt="{{ site.about_name }}" class="about__avatar-img lazy-img" />
+              {% if about.image %}
+                <img src="{{ about.image.url }}" alt="{{ about.name }}" class="about__avatar-img lazy-img" />
               {% else %}
-                <img src="{% static 'img/author-about.png' %}" alt="{{ site.about_name }}" class="about__avatar-img lazy-img" />
+                <img src="{% static 'img/author-about.png' %}" alt="{{ about.name }}" class="about__avatar-img lazy-img" />
               {% endif %}
             </div>
-            <h2 class="about__name">{{ site.about_name }}</h2>
+            <h2 class="about__name">{{ about.name }}</h2>
           </div>
         </div>
 
         <div class="about__telegram">
           <div class="about__telegram-image">
-            {% if site.telegram_qr %}
-              <img src="{{ site.telegram_qr.url }}" alt="Telegram-канал" class="about__telegram-img lazy-img" />
+            {% if about.telegram_qr %}
+              <img src="{{ about.telegram_qr.url }}" alt="Telegram-канал" class="about__telegram-img lazy-img" />
             {% else %}
               <img src="{% static 'img/tg-qrcode.png' %}" alt="Telegram-канал" class="about__telegram-img lazy-img" />
             {% endif %}
           </div>
           <div class="about__telegram-content">
-            <h3 class="about__telegram-title">{{ site.telegram_title }}</h3>
-            <a href="{{ site.telegram_url }}" class="about__telegram-btn">{{ site.telegram_button_text }}</a>
+            <h3 class="about__telegram-title">{{ about.telegram_title }}</h3>
+            <a href="{{ about.telegram_url }}" class="about__telegram-btn">{{ about.telegram_button_text }}</a>
           </div>
         </div>
       </div>
@@ -119,11 +119,11 @@
     <section class="methods" id="methods">
       <div class="methods__container">
         <header class="methods__header">
-          <h2 class="methods__title">{{ site.methods_title|safe }}</h2>
+          <h2 class="methods__title">{{ methods.title|safe }}</h2>
         </header>
 
         <div class="methods__grid">
-          {% for method in site.methods.all %}
+          {% for method in methods.methods.all %}
             <article class="methods__item">
               {% if method.icon %}
                 <div class="methods__icon">
@@ -139,7 +139,7 @@
         </div>
 
         <div class="methods__footer">
-          <p class="methods__footer-text">{{ site.methods_footer_text }}</p>
+          <p class="methods__footer-text">{{ methods.footer_text }}</p>
         </div>
       </div>
     </section>
@@ -148,14 +148,14 @@
     <section class="pricing" id="pricing">
       <div class="pricing__container container">
         <header class="pricing__header">
-          <h2 class="pricing__title">{{ site.pricing_title }}</h2>
-          {% if site.pricing_subtitle %}
-            <p class="pricing__subtitle">{{ site.pricing_subtitle }}</p>
+          <h2 class="pricing__title">{{ pricing.title }}</h2>
+          {% if pricing.subtitle %}
+            <p class="pricing__subtitle">{{ pricing.subtitle }}</p>
           {% endif %}
         </header>
 
         <div class="pricing__grid">
-          {% for tariff in site.tariffs.all %}
+          {% for tariff in tariffs %}
             <article class="pricing__card{% if tariff.is_featured %} pricing__card--featured{% endif %}">
               {% if tariff.is_featured and tariff.badge %}
                 <p class="pricing__badge">{{ tariff.badge }}</p>
@@ -181,8 +181,8 @@
           {% endfor %}
         </div>
 
-        {% if site.pricing_disclaimer %}
-          <div class="pricing__disclaimer">{{ site.pricing_disclaimer|safe }}</div>
+        {% if pricing.disclaimer %}
+          <div class="pricing__disclaimer">{{ pricing.disclaimer|safe }}</div>
         {% endif %}
       </div>
     </section>
@@ -191,15 +191,15 @@
     <section class="contact" id="contact">
       <div class="contact__container">
         <div class="contact__image">
-          {% if site.contact_image %}
-            <img src="{{ site.contact_image.url }}" alt="Контактная форма" class="contact__img lazy-img" />
+          {% if contact.image %}
+            <img src="{{ contact.image.url }}" alt="Контактная форма" class="contact__img lazy-img" />
           {% else %}
             <img src="{% static 'img/contact-form-image.png' %}" alt="Контактная форма" class="contact__img lazy-img" />
           {% endif %}
         </div>
 
         <div class="contact__form-wrapper">
-          <h2 class="contact__title">{{ site.contact_title }}</h2>
+          <h2 class="contact__title">{{ contact.title }}</h2>
 
           {% if sent %}
             <div class="contact__success" role="status">Спасибо! Ваша заявка отправлена.</div>
@@ -242,7 +242,7 @@
     <section class="gallery" id="gallery">
       <div class="gallery__slider swiper">
         <div class="gallery__wrapper swiper-wrapper">
-          {% for slide in site.gallery_slides.all %}
+          {% for slide in gallery.slides.all %}
             {% if slide.image %}
               <div class="gallery__slide swiper-slide">
                 <img class="gallery__image" src="{{ slide.image.url }}" alt="{{ slide.alt|default:'' }}" />
@@ -262,11 +262,11 @@
     <div class="footer__main">
       <div class="footer__container">
         <div class="footer__content">
-          <h3 class="footer__name">{{ site.footer_name }}</h3>
-          <p class="footer__title">{{ site.footer_title }}</p>
+          <h3 class="footer__name">{{ footer.name }}</h3>
+          <p class="footer__title">{{ footer.title }}</p>
 
           <div class="footer__social">
-            {% for link in site.social_links.all %}
+            {% for link in social.links.all %}
               <a href="{{ link.url }}" class="footer__social-link" aria-label="{{ link.label }}">
                 {% if link.icon %}
                   <img src="{{ link.icon.url }}" alt="" class="footer__social-icon" />
@@ -281,7 +281,7 @@
     <div class="footer__bottom">
       <div class="footer__container">
         <div class="footer__bottom-content">
-          <p class="footer__made">© {{ site.footer_name }}</p>
+          <p class="footer__made">© {{ footer.name }}</p>
         </div>
       </div>
     </div>

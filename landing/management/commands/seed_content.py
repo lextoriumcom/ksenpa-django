@@ -3,11 +3,18 @@ from django.core.files import File
 from django.core.management.base import BaseCommand
 
 from landing.models import (
+    AboutSettings,
+    ContactSettings,
+    FooterSettings,
+    GallerySettings,
     GallerySlide,
     HeroFact,
+    HeroSettings,
     Method,
-    SiteSettings,
+    MethodsSettings,
+    PricingSettings,
     SocialLink,
+    SocialSettings,
     Tariff,
     TariffFeature,
 )
@@ -49,51 +56,52 @@ class Command(BaseCommand):
     help = 'Заполняет лендинг контентом по умолчанию и копирует дефолтные изображения.'
 
     def handle(self, *args, **options):
-        site = SiteSettings.load()
-        self._seed_site(site)
-        self._seed_hero_facts(site)
-        self._seed_methods(site)
-        self._seed_tariffs(site)
-        self._seed_gallery(site)
-        self._seed_socials(site)
+        self._seed_hero()
+        self._seed_about()
+        self._seed_methods()
+        self._seed_pricing()
+        self._seed_contact()
+        self._seed_gallery()
+        self._seed_socials()
+        self._seed_footer()
         self.stdout.write(self.style.SUCCESS('Контент по умолчанию загружен.'))
 
-    def _seed_site(self, site):
-        site.hero_title = 'Ксения Постоюк'
-        site.about_text = ABOUT_TEXT
-        site.about_name = 'Ксения Постоюк'
-        site.telegram_title = 'Смотрите мои гайды в telegram-канале'
-        site.telegram_button_text = 'Перейти'
-        site.telegram_url = '#'
-        site.methods_title = 'Какие методики я использую'
-        site.methods_footer_text = (
-            'По результатам диагностики составляется индивидуальная программа оздоровления!'
-        )
-        site.pricing_title = 'Тарифы'
-        site.pricing_subtitle = 'Выберите подходящий вариант для достижения ваших целей в здоровье'
-        site.pricing_disclaimer = DISCLAIMER
-        site.contact_title = 'Форма заявки'
-        site.footer_name = 'Ксения Постоюк'
-        site.footer_title = 'Нутрициолог'
-        site.save()
+    def _seed_hero(self):
+        hero = HeroSettings.load()
+        hero.title = 'Ксения Постоюк'
+        hero.save()
+        _attach_image(hero, 'image', 'hero_image.jpg')
 
-        _attach_image(site, 'hero_image', 'hero_image.jpg')
-        _attach_image(site, 'about_image', 'author-about.png')
-        _attach_image(site, 'telegram_qr', 'tg-qrcode.png')
-        _attach_image(site, 'contact_image', 'contact-form-image.png')
-
-    def _seed_hero_facts(self, site):
         facts = [
             '✧ 10 лет в сфере ЗОЖ и здоровья',
             '✧ Сертифицированный детский и клинический нутрициолог, health-коуч',
             '✧ Кулинар, мама 4-х детей',
         ]
         for i, text in enumerate(facts):
-            obj, _ = HeroFact.objects.get_or_create(settings=site, text=text)
+            obj, _ = HeroFact.objects.get_or_create(settings=hero, text=text)
             obj.order = i
             obj.save()
 
-    def _seed_methods(self, site):
+    def _seed_about(self):
+        about = AboutSettings.load()
+        about.text = ABOUT_TEXT
+        about.name = 'Ксения Постоюк'
+        about.telegram_title = 'Смотрите мои гайды в telegram-канале'
+        about.telegram_button_text = 'Перейти'
+        about.telegram_url = '#'
+        about.save()
+
+        _attach_image(about, 'image', 'author-about.png')
+        _attach_image(about, 'telegram_qr', 'tg-qrcode.png')
+
+    def _seed_methods(self):
+        methods_settings = MethodsSettings.load()
+        methods_settings.title = 'Какие методики я использую'
+        methods_settings.footer_text = (
+            'По результатам диагностики составляется индивидуальная программа оздоровления!'
+        )
+        methods_settings.save()
+
         methods = [
             ('Квантовый метод диагностики', 'feature-icon-1.png',
              'Позволяет с точностью определить состояние эмоционального, ментального и физического здоровья.<br />'
@@ -110,13 +118,19 @@ class Command(BaseCommand):
              'Оценка состояния организма<br />по языку, ногтям и состоянию кожи'),
         ]
         for i, (title, icon, desc) in enumerate(methods):
-            obj, _ = Method.objects.get_or_create(settings=site, title=title)
+            obj, _ = Method.objects.get_or_create(settings=methods_settings, title=title)
             obj.description = desc
             obj.order = i
             obj.save()
             _attach_image(obj, 'icon', icon)
 
-    def _seed_tariffs(self, site):
+    def _seed_pricing(self):
+        pricing = PricingSettings.load()
+        pricing.title = 'Тарифы'
+        pricing.subtitle = 'Выберите подходящий вариант для достижения ваших целей в здоровье'
+        pricing.disclaimer = DISCLAIMER
+        pricing.save()
+
         plans = [
             {
                 'name': 'БЕЗ АНАЛИЗОВ',
@@ -180,7 +194,7 @@ class Command(BaseCommand):
             },
         ]
         for i, plan in enumerate(plans):
-            tariff, _ = Tariff.objects.get_or_create(settings=site, name=plan['name'])
+            tariff, _ = Tariff.objects.get_or_create(settings=pricing, name=plan['name'])
             tariff.price = plan['price']
             tariff.period = plan['period']
             tariff.is_featured = plan['is_featured']
@@ -194,22 +208,41 @@ class Command(BaseCommand):
             for j, (text, included) in enumerate(plan['features']):
                 TariffFeature.objects.create(tariff=tariff, text=text, included=included, order=j)
 
-    def _seed_gallery(self, site):
+    def _seed_contact(self):
+        contact = ContactSettings.load()
+        contact.title = 'Форма заявки'
+        contact.save()
+        _attach_image(contact, 'image', 'contact-form-image.png')
+        # recipient_email и шаблоны писем намеренно не трогаем: задаются в админке.
+
+    def _seed_gallery(self):
+        gallery = GallerySettings.load()
+        gallery.save()
+
         for i in range(1, 6):
             alt = f'Фото {i}'
-            slide, _ = GallerySlide.objects.get_or_create(settings=site, alt=alt)
+            slide, _ = GallerySlide.objects.get_or_create(settings=gallery, alt=alt)
             slide.order = i - 1
             slide.save()
             _attach_image(slide, 'image', f'{i}.jpg')
 
-    def _seed_socials(self, site):
+    def _seed_socials(self):
+        socials = SocialSettings.load()
+        socials.save()
+
         links = [
             ('Telegram', 'social-icon-1.svg'),
             ('WhatsApp', 'social-icon-2.svg'),
         ]
         for i, (label, icon) in enumerate(links):
-            obj, _ = SocialLink.objects.get_or_create(settings=site, label=label)
+            obj, _ = SocialLink.objects.get_or_create(settings=socials, label=label)
             obj.url = '#'
             obj.order = i
             obj.save()
             _attach_image(obj, 'icon', icon)
+
+    def _seed_footer(self):
+        footer = FooterSettings.load()
+        footer.name = 'Ксения Постоюк'
+        footer.title = 'Нутрициолог'
+        footer.save()
