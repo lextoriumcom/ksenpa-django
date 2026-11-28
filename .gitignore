@@ -18,3 +18,11 @@ db.sqlite3
 Thumbs.db
 .idea/
 .vscode/
+
+# Docker / Traefik runtime
+letsencrypt/
+deploy_credentials.txt
+
+# Ключи доступа (никогда не коммитить)
+*.pem
+deploy/keys/

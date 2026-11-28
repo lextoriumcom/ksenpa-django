@@ -1,10 +1,11 @@
 # Ksenia Nutrition — CMS на Django
 
 Одностраничный лендинг нутрициолога с админкой для правки контента, формой заявки
-(отправка на email) и выбором тарифа.
+(отправка на email) и выбором тарифа (select + клик по карточке).
 
-Стек: **Python 3 + Django 5 + SQLite** (база не требует отдельного сервера БД),
-админка — встроенная Django + `django-nested-admin` для вложенных тарифов/пунктов.
+Стек: **Python 3 + Django 5 + PostgreSQL**, админка — встроенная Django +
+`django-nested-admin` для вложенных тарифов/пунктов. Деплой — **Docker Compose**
+(Traefik с HTTPS + Django/Gunicorn + PostgreSQL в отдельных контейнерах).
 Вёрстка перенесена из статической версии (`html-theme`) и соответствует БЭМ.
 
 ## Возможности
@@ -13,12 +14,11 @@
   заголовки, текст «Обо мне», факты, методики (иконки + описание), тарифы
   (цена + пункты «входит/не входит»), галерея, соц-ссылки, фото.
 - Форма заявки: имя, email, телефон + **выбор тарифа** (select).
-- **Клик по тарифу** на странице автоматически подставляет тариф в форму и скроллит к ней.
-- Заявки сохраняются в БД (раздел «Заявки» в админке) и **отправляются на email**,
-  который задаётся в админке (поле «Email для заявок»).
-- Редактируемые изображения хранятся в `media/`, дефолтные подставляются автоматически.
+- **Клик по тарифу** подставляет тариф в форму и скроллит к ней.
+- Заявки сохраняются в БД (раздел «Заявки») и **отправляются на email**
+  (адрес задаётся в админке, SMTP — через переменные окружения).
 
-## Локальный запуск
+## Локальный запуск (SQLite)
 
 ```bash
 cd ksenpa-cms
@@ -26,108 +26,71 @@ python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 
 python manage.py migrate
-python manage.py seed_content      # залить контент по умолчанию
-python manage.py createsuperuser   # пользователь для входа в /admin/
+python manage.py seed_content
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Откройте `http://127.0.0.1:8000/`, админка — `http://127.0.0.1:8000/admin/`.
+Без переменной `POSTGRES_DB` используется SQLite (удобно для разработки).
 
-## Как редактировать контент
+## Деплой (Docker Compose + Traefik + PostgreSQL)
 
-1. Войдите в `/admin/` под созданным пользователем.
-2. Откройте **«Настройки сайта»** — там все поля и вложенные списки (факты, методики,
-   тарифы с пунктами, галерея, соц-ссылки).
-3. В поле **«Email для заявок»** укажите адрес, куда приходят заявки.
-4. Заявки с формы видны в разделе **«Заявки»**.
+Требуется сервер с Docker. Контейнеры: `traefik` (прокси + HTTPS), `web`
+(Django + Gunicorn + WhiteNoise), `db` (PostgreSQL) — в одной сети `web`.
 
-## Настройка отправки почты
+### 1. Переменные окружения
 
-Форма использует стандартный SMTP Django. Задайте переменные окружения
-(см. `.env.example`) или впишите значения в `config/settings.py`.
-Адрес получателя задаётся в админке (поле «Email для заявок»), SMTP-доступы — через
-переменные окружения. Для бесплатной отправки подойдёт SMTP вашего хостинга,
-Яндекс 360 / почта для домена, или бесплатный тариф транзакционного сервиса
-(Brevo/SendGrid и т.п.).
+Скопируйте `.env.example` в `.env` и заполните (секреты и SMTP). Минимум:
 
-## Деплой на Ubuntu 26.04
+```dotenv
+DJANGO_SECRET_KEY=...
+DJANGO_ALLOWED_HOSTS=ksenpa.ru,www.ksenpa.ru
+DJANGO_CSRF_TRUSTED_ORIGINS=https://ksenpa.ru,https://www.ksenpa.ru
+POSTGRES_DB=ksenpa
+POSTGRES_USER=ksenpa
+POSTGRES_PASSWORD=...
+DJANGO_EMAIL_HOST=connect.smtp.bz
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=admin@lextorium.com
+DJANGO_EMAIL_HOST_PASSWORD=...
+DJANGO_EMAIL_USE_TLS=True
+DJANGO_DEFAULT_FROM_EMAIL=admin@lextorium.com
+ACME_EMAIL=admin@lextorium.com
+TRAEFIK_AUTH=admin:$(openssl passwd -apr1 'пароль')
+```
 
-Требуется: Python 3.12+, pip, Nginx.
+### 2. Запуск
 
 ```bash
-# 1. Код
-sudo mkdir -p /opt/ksenpa && sudo chown $USER /opt/ksenpa
-cp -r ksenpa-cms /opt/ksenpa/
-cd /opt/ksenpa/ksenpa-cms
-
-# 2. Окружение
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-
-# 3. Переменные окружения (см. .env.example) — создайте /opt/ksenpa/ksenpa-cms/.env
-#    и экспортируйте их в systemd через EnvironmentFile
-
-# 4. База и контент
-python manage.py migrate
-python manage.py seed_content
-python manage.py createsuperuser
-python manage.py collectstatic --noinput
-
-# 5. systemd-сервис (/etc/systemd/system/ksenpa.service)
+# на сервере, после git clone
+sudo ./deploy.sh            # ставит Docker, создаёт swap и .env, поднимает контейнеры
 ```
 
-Пример `ksenpa.service` (Gunicorn):
-
-```ini
-[Unit]
-Description=Ksenia Nutrition
-After=network.target
-
-[Service]
-User=www-data
-Group=www-data
-WorkingDirectory=/opt/ksenpa/ksenpa-cms
-EnvironmentFile=/opt/ksenpa/ksenpa-cms/.env
-ExecStart=/opt/ksenpa/ksenpa-cms/venv/bin/gunicorn config.wsgi:application \
-    --bind 127.0.0.1:8000 --workers 3
-
-[Install]
-WantedBy=multi-user.target
-```
+Или вручную:
 
 ```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now ksenpa
+docker compose up -d --build
+docker compose exec web python manage.py seed_content
+docker compose exec web python manage.py createsuperuser
 ```
 
-Nginx (`/etc/nginx/sites-available/ksenpa`):
+### 3. DNS
 
-```nginx
-server {
-    listen 80;
-    server_name example.com;
+Добавьте A-записи на IP сервера:
 
-    client_max_body_size 20m;
+- `ksenpa.ru` → IP сервера
+- `www.ksenpa.ru` → IP сервера
+- `traefik.ksenpa.ru` → IP сервера (дашборд Traefik)
 
-    location /static/ {
-        alias /opt/ksenpa/ksenpa-cms/staticfiles/;
-    }
-    location /media/ {
-        alias /opt/ksenpa/ksenpa-cms/media/;
-    }
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
+После этого Traefik автоматически выпустит Let's Encrypt-сертификат для
+`ksenpa.ru` и `www.ksenpa.ru`.
+
+## Обновление после правок кода
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/ksenpa /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-# HTTPS: sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx
+git pull
+docker compose up -d --build
+docker compose exec web python manage.py migrate --noinput
 ```
 
 ## Структура
@@ -136,6 +99,10 @@ sudo nginx -t && sudo systemctl reload nginx
 ksenpa-cms/
 ├── manage.py
 ├── requirements.txt
+├── Dockerfile
+├── docker-compose.yml
+├── entrypoint.sh
+├── deploy.sh
 ├── .env.example
 ├── config/           # настройки и корневые URL
 ├── landing/          # приложение: модели, админка, view, шаблон
@@ -143,8 +110,8 @@ ksenpa-cms/
 │   ├── admin.py      # админка (одна страница + вложенные тарифы)
 │   ├── forms.py      # форма заявки (валидация, select тарифа)
 │   ├── views.py      # рендер + сохранение заявки + отправка email
-│   ├── management/commands/seed_content.py  # заливка контента по умолчанию
+│   ├── management/commands/seed_content.py
 │   └── templates/landing/index.html
 ├── static/           # css / js / img (БЭМ-вёрстка)
-└── media/            # загружаемые через админку изображения (создаётся seed)
+└── media/            # загружаемые изображения (volume, создаётся seed)
 ```

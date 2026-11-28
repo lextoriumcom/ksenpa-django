@@ -1,101 +1,80 @@
 #!/usr/bin/env bash
-# Деплой Ksenia Nutrition на Ubuntu (LTS).
-# Запуск НА СЕРВЕРЕ:  sudo ./deploy.sh <домен> [email-для-заявок]
-# Пример:            sudo ./deploy.sh ksenia.example.com owner@example.com
+# Деплой Ksenia Nutrition через Docker Compose (Traefik + Django + PostgreSQL).
+# Запуск НА СЕРВЕРЕ:  sudo ./deploy.sh
+# Перед первым запуском создайте .env (см. .env.example) или скрипт создаст его сам
+# с СГЕНЕРИРОВАННЫМИ секретами (тогда SMTP придётся дописать в .env вручную).
 set -euo pipefail
 
-DOMAIN="${1:?Укажите домен, например: ksenia.example.com}"
-FORM_EMAIL="${2:-}"
+cd "$(dirname "$0")"
 
-APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_USER="${APP_USER:-www-data}"
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Запустите от root: sudo ./deploy.sh"
+  exit 1
+fi
 
-echo "== 1/7. Системные пакеты =="
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y python3 python3-venv python3-pip nginx
+# 1. Docker Engine + Compose plugin
+if ! command -v docker >/dev/null 2>&1; then
+  echo "== Установка Docker =="
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y
+  apt-get install -y ca-certificates curl
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  chmod a+r /etc/apt/keyrings/docker.asc
+  . /etc/os-release
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
+    > /etc/apt/sources.list.d/docker.list
+  apt-get update -y
+  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+fi
 
-echo "== 2/7. Виртуальное окружение и зависимости =="
-python3 -m venv "${APP_DIR}/venv"
-"${APP_DIR}/venv/bin/pip" install --upgrade pip
-"${APP_DIR}/venv/bin/pip" install -r "${APP_DIR}/requirements.txt"
+# 2. Swap (небольшой, на случай нехватки памяти при сборке)
+if ! swapon --show | grep -q .; then
+  echo "== Создание swap 2G =="
+  fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 
-echo "== 3/7. Файл окружения .env =="
-if [ ! -f "${APP_DIR}/.env" ]; then
+# 3. .env (если нет — генерируем секреты)
+if [ ! -f .env ]; then
+  echo "== Создание .env =="
   SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
-  cat > "${APP_DIR}/.env" <<EOF
+  PGPASS="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+  TRAEFIK_PASS="$(python3 -c 'import secrets; print(secrets.token_urlsafe(12))')"
+  AUTH_HASH="$(openssl passwd -apr1 "$TRAEFIK_PASS")"
+  cat > .env <<EOF
 DJANGO_SECRET_KEY=${SECRET_KEY}
 DJANGO_DEBUG=False
-DJANGO_ALLOWED_HOSTS=${DOMAIN},www.${DOMAIN}
-DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
-DJANGO_DEFAULT_FROM_EMAIL=noreply@${DOMAIN}
+DJANGO_ALLOWED_HOSTS=ksenpa.ru,www.ksenpa.ru
+DJANGO_CSRF_TRUSTED_ORIGINS=https://ksenpa.ru,https://www.ksenpa.ru
+DJANGO_COOKIE_SECURE=True
+POSTGRES_DB=ksenpa
+POSTGRES_USER=ksenpa
+POSTGRES_PASSWORD=${PGPASS}
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+DJANGO_EMAIL_HOST=connect.smtp.bz
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_HOST_USER=admin@lextorium.com
+DJANGO_EMAIL_HOST_PASSWORD=CHANGE_ME_SMTP
+DJANGO_EMAIL_USE_TLS=True
+DJANGO_EMAIL_USE_SSL=False
+DJANGO_DEFAULT_FROM_EMAIL=admin@lextorium.com
+ACME_EMAIL=admin@lextorium.com
+TRAEFIK_AUTH=admin:${AUTH_HASH}
 EOF
-  echo "Создан .env. SMTP по умолчанию — консоль (письма пишутся в лог)."
-  echo "Позже впишите в .env реальные DJANGO_EMAIL_* для отправки писем."
-else
-  echo ".env уже существует — пропускаю."
+  chmod 600 .env
+  echo "Дашборд Traefik (traefik.ksenpa.ru): логин admin, пароль ${TRAEFIK_PASS}" | tee deploy_credentials.txt
+  echo "!!! Допишите в .env DJANGO_EMAIL_HOST_PASSWORD (SMTP) !!!"
 fi
 
-echo "== 4/7. База, контент и статика =="
-"${APP_DIR}/venv/bin/python" "${APP_DIR}/manage.py" migrate
-"${APP_DIR}/venv/bin/python" "${APP_DIR}/manage.py" seed_content
-"${APP_DIR}/venv/bin/python" "${APP_DIR}/manage.py" collectstatic --noinput
-
-echo "== 5/7. Права доступа =="
-chown -R "${APP_USER}":"${APP_USER}" "${APP_DIR}"
-
-echo "== 6/7. systemd-сервис (Gunicorn) =="
-cat > /etc/systemd/system/ksenpa.service <<EOF
-[Unit]
-Description=Ksenia Nutrition
-After=network.target
-
-[Service]
-User=${APP_USER}
-Group=${APP_USER}
-WorkingDirectory=${APP_DIR}
-EnvironmentFile=${APP_DIR}/.env
-ExecStart=${APP_DIR}/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-echo "== 7/7. nginx =="
-cat > /etc/nginx/sites-available/ksenpa <<EOF
-server {
-    listen 80;
-    server_name ${DOMAIN} www.${DOMAIN};
-    client_max_body_size 20m;
-
-    location /static/ { alias ${APP_DIR}/staticfiles/; }
-    location /media/  { alias ${APP_DIR}/media/; }
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-}
-EOF
-
-ln -sf /etc/nginx/sites-available/ksenpa /etc/nginx/sites-enabled/ksenpa
-rm -f /etc/nginx/sites-enabled/default
-
-systemctl daemon-reload
-systemctl enable --now ksenpa
-nginx -t
-systemctl reload nginx
+# 4. Сборка и запуск
+echo "== docker compose up =="
+docker compose up -d --build
 
 echo ""
-echo "Готово. Осталось:"
-echo "  1) Создать администратора:"
-echo "     sudo -u ${APP_USER} ${APP_DIR}/venv/bin/python ${APP_DIR}/manage.py createsuperuser"
-if [ -n "${FORM_EMAIL}" ]; then
-  echo "  2) В админке (Настройки сайта) указать Email для заявок: ${FORM_EMAIL}"
-fi
-echo "  3) HTTPS (рекомендуется):"
-echo "     apt-get install -y certbot python3-certbot-nginx"
-echo "     certbot --nginx -d ${DOMAIN} -d www.${DOMAIN}"
+echo "Готово. Первый запуск (один раз):"
+echo "  docker compose exec web python manage.py seed_content"
+echo "  docker compose exec web python manage.py createsuperuser"

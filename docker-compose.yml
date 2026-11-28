@@ -1,0 +1,114 @@
+services:
+  traefik:
+    image: traefik:v3.3
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - "--log.level=INFO"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-admin@lextorium.com}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "letsencrypt:/letsencrypt"
+    networks:
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.ksenpa.ru`)"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.routers.dashboard.tls=true"
+      - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=dashboard-auth"
+      - "traefik.http.middlewares.dashboard-auth.basicauth.users=${TRAEFIK_AUTH}"
+
+  db:
+    image: postgres:16-alpine
+    container_name: ksenpa_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - "db_data:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - web
+
+  web:
+    build: .
+    container_name: ksenpa_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS}
+      DJANGO_COOKIE_SECURE: "True"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND}
+      DJANGO_EMAIL_HOST: ${DJANGO_EMAIL_HOST}
+      DJANGO_EMAIL_PORT: ${DJANGO_EMAIL_PORT}
+      DJANGO_EMAIL_HOST_USER: ${DJANGO_EMAIL_HOST_USER}
+      DJANGO_EMAIL_HOST_PASSWORD: ${DJANGO_EMAIL_HOST_PASSWORD}
+      DJANGO_EMAIL_USE_TLS: ${DJANGO_EMAIL_USE_TLS}
+      DJANGO_EMAIL_USE_SSL: ${DJANGO_EMAIL_USE_SSL}
+      DJANGO_DEFAULT_FROM_EMAIL: ${DJANGO_DEFAULT_FROM_EMAIL}
+      GUNICORN_WORKERS: "2"
+    volumes:
+      - "media_data:/app/media"
+    expose:
+      - "8000"
+    labels:
+      - "traefik.enable=true"
+      # Основной роутер (HTTPS)
+      - "traefik.http.routers.ksenpa.rule=Host(`ksenpa.ru`) || Host(`www.ksenpa.ru`)"
+      - "traefik.http.routers.ksenpa.entrypoints=websecure"
+      - "traefik.http.routers.ksenpa.tls=true"
+      - "traefik.http.routers.ksenpa.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ksenpa.middlewares=redirect-www"
+      - "traefik.http.services.ksenpa.loadbalancer.server.port=8000"
+      # HTTP -> HTTPS
+      - "traefik.http.routers.ksenpa-http.rule=Host(`ksenpa.ru`) || Host(`www.ksenpa.ru`)"
+      - "traefik.http.routers.ksenpa-http.entrypoints=web"
+      - "traefik.http.routers.ksenpa-http.middlewares=redirect-https"
+      # www -> apex
+      - "traefik.http.middlewares.redirect-www.redirectregex.regex=^https?://www\\.ksenpa\\.ru/(.*)"
+      - "traefik.http.middlewares.redirect-www.redirectregex.replacement=https://ksenpa.ru/$${1}"
+      - "traefik.http.middlewares.redirect-www.redirectregex.permanent=true"
+      # редирект на https
+      - "traefik.http.middlewares.redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.redirect-https.redirectscheme.permanent=true"
+    networks:
+      - web
+
+volumes:
+  db_data:
+  media_data:
+  letsencrypt:
+
+networks:
+  web:
+    driver: bridge
