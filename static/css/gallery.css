@@ -1,0 +1,6 @@
+.gallery__slider {
+  position: relative;
+  width: 100%;
+  margin: var(--spacing-4xl) 0;
+  overflow: hidden;
+}

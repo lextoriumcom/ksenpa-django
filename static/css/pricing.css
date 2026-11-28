@@ -1,0 +1,213 @@
+.pricing {
+  padding: var(--spacing-4xl) 0;
+  background: var(--color-accent);
+}
+
+.pricing__header {
+  max-width: 680px;
+  margin: 0 auto var(--spacing-3xl);
+  text-align: center;
+}
+
+.pricing__title {
+  margin-bottom: var(--spacing-md);
+  color: var(--color-primary);
+  font-size: var(--font-size-6xl);
+}
+
+.pricing__subtitle {
+  margin: 0;
+  color: var(--color-text-light);
+  font-size: var(--font-size-xl);
+}
+
+.pricing__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--spacing-lg);
+}
+
+.pricing__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--spacing-xl);
+  border: 1px solid rgba(39, 54, 23, 0.25);
+  border-radius: var(--border-radius-md);
+  background: var(--color-white);
+}
+
+.pricing__card--featured {
+  border: 2px solid var(--color-primary);
+  box-shadow: var(--shadow-lg);
+}
+
+.pricing__badge {
+  position: absolute;
+  top: var(--spacing-md);
+  right: var(--spacing-md);
+  margin: 0;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--border-radius-sm);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+}
+
+.pricing__card-header {
+  min-height: 156px;
+  padding-bottom: var(--spacing-lg);
+  border-bottom: 1px solid var(--color-gray-light);
+}
+
+.pricing__plan-name {
+  max-width: calc(100% - 88px);
+  margin-bottom: var(--spacing-md);
+  color: var(--color-primary);
+  font-size: var(--font-size-2xl);
+}
+
+.pricing__price {
+  margin-bottom: var(--spacing-xs);
+  color: var(--color-primary);
+  font-size: var(--font-size-5xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.pricing__period {
+  margin: 0;
+  color: var(--color-text-light);
+  font-size: var(--font-size-sm);
+}
+
+.pricing__features {
+  display: grid;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-lg) 0 var(--spacing-xl);
+  padding: 0;
+  list-style: none;
+}
+
+.pricing__feature {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--spacing-sm);
+  align-items: start;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.pricing__feature-icon {
+  color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+}
+
+.pricing__feature-text > *:last-child {
+  margin-bottom: 0;
+}
+
+.pricing__feature--excluded {
+  color: #788071;
+}
+
+.pricing__feature--excluded .pricing__feature-icon {
+  color: #9ba095;
+}
+
+.pricing__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin-top: auto;
+  padding: var(--spacing-md) var(--spacing-lg);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.pricing__button:hover {
+  background: #405624;
+}
+
+.pricing__button--secondary {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.pricing__button--secondary:hover {
+  background: var(--color-secondary);
+}
+
+.pricing__disclaimer {
+  max-width: 960px;
+  margin: var(--spacing-2xl) auto 0;
+  padding: var(--spacing-lg);
+  border-left: 4px solid var(--color-primary);
+  background: var(--color-white);
+  color: var(--color-text-light);
+  font-size: var(--font-size-sm);
+}
+
+.pricing__disclaimer > *:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1024px) {
+  .pricing__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .pricing {
+    padding: var(--spacing-3xl) 0;
+  }
+
+  .pricing__title {
+    font-size: var(--font-size-4xl);
+  }
+
+  .pricing__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing__card-header {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 576px) {
+  .pricing__header {
+    margin-bottom: var(--spacing-2xl);
+  }
+
+  .pricing__subtitle {
+    font-size: var(--font-size-lg);
+  }
+
+  .pricing__card {
+    padding: var(--spacing-lg);
+  }
+
+  .pricing__plan-name {
+    font-size: var(--font-size-xl);
+  }
+
+  .pricing__price {
+    font-size: var(--font-size-4xl);
+  }
+}

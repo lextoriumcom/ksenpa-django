@@ -1,0 +1,97 @@
+/* Methods section styles - Service offerings grid */
+.methods {
+  padding: var(--spacing-4xl) 0;
+  background-color: var(--color-accent);
+}
+
+.methods__container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--container-padding);
+}
+
+.methods__header {
+  text-align: center;
+  margin-bottom: 45px;
+}
+
+.methods__title {
+  font-size: var(--font-size-5xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.23;
+  color: var(--color-text-light);
+  margin: 0;
+}
+
+.methods__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--spacing-2xl);
+  margin-bottom: var(--spacing-4xl);
+}
+
+.methods__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--spacing-lg);
+}
+
+.methods__icon {
+  width: 70px;
+  height: 74px;
+  margin-bottom: var(--spacing-xl);
+  flex-shrink: 0;
+}
+
+.methods__icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.methods__item-title {
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.17;
+  color: var(--color-text-light);
+  margin: 0 0 var(--spacing-lg) 0;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.methods__item-description {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.55;
+  color: var(--color-text);
+  margin: 0;
+}
+
+/* Second row with different layout */
+.methods__grid .methods__item:nth-child(4),
+.methods__grid .methods__item:nth-child(5),
+.methods__grid .methods__item:nth-child(6) {
+  margin-top: var(--spacing-4xl);
+}
+
+.methods__grid .methods__item:nth-child(4) .methods__item-description,
+.methods__grid .methods__item:nth-child(5) .methods__item-description {
+  color: var(--color-text-light);
+}
+
+.methods__footer {
+  text-align: center;
+  padding: var(--spacing-lg) 0;
+}
+
+.methods__footer-text {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.23;
+  color: var(--color-text-light);
+  margin: 0;
+}
